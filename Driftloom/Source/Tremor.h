@@ -99,6 +99,11 @@ namespace driftloom
             knobCoef = 1.0 - std::exp(-stepSeconds / tremorKnobSmoothSeconds);
             slowCoef = 1.0 - std::exp(-6.283185307179586 * 0.5 * stepSeconds);   // 0.5 Hz
 
+            for (size_t i = 0; i < movementEchoes.size(); ++i)
+                movementEchoes[i].prepare(stepSeconds, seed ^ (0x1F83D9ABull + i * 0x85EBCA6Bull));
+
+            movementGrain.prepare(stepSeconds, seed ^ 0x510E527FADE682D1ull);
+
             reset(seed);
         }
 
@@ -118,6 +123,11 @@ namespace driftloom
 
             for (auto& slew : slews)
                 slew.reset();
+
+            for (size_t i = 0; i < movementEchoes.size(); ++i)
+                movementEchoes[i].reset(seed ^ (0x1F83D9ABull + i * 0x85EBCA6Bull));
+
+            movementGrain.reset(seed ^ 0x510E527FADE682D1ull);
         }
 
         void setKnob(double p) noexcept { targetKnob = std::max(-1.0, std::min(1.0, p)); }
@@ -128,6 +138,13 @@ namespace driftloom
         // Influence from Wander (Tremor turned negative): the timing deviation follows the slow
         // part of Wander's speed. n runs -1.5 to +1.5 and does exactly nothing at 0.
         void setWanderInfluence(double n) noexcept { influenceTarget = std::max(-1.5, std::min(1.5, n)); }
+
+        // Influences from the Pace relationships. Each runs -1.5 to +1.5 and does exactly nothing at 0.
+        //   Movement echo, borrowed by Pace from Echo: the slewed movement is heard again later. See Pace.h.
+        void setMovementEcho(double n) noexcept { for (auto& e : movementEchoes) e.setInfluence(n); }
+
+        //   Movement grain, borrowed by Pace from Dust: fine quick nudges in the movement. See Pace.h.
+        void setMovementGrain(double n) noexcept { movementGrain.setInfluence(n); }
 
         // Multiplies the random fluctuations. 1 is normal. Tests use 0 to
         // freeze them and check the fixed delay. The sag is not scaled.
@@ -167,6 +184,14 @@ namespace driftloom
                 {
                     slews[i].follow(streams[i]);
                 }
+            }
+
+            // Influences from Pace's relationships. Each returns its input untouched when it is off.
+            {
+                const double grain = movementGrain.step();
+
+                for (size_t i = 0; i < 4; ++i)
+                    streams[i] = movementEchoes[i].process(streams[i]) + grain;
             }
 
             const double ampDb = softBound(motionScale * s.ampDb * streams[0], tremorAmpCapDb);
@@ -217,6 +242,8 @@ namespace driftloom
         double smoothedPace = 0.0;
         double influenceTarget = 0.0, influenceSmoothed = 0.0, slowWander = 0.0, slowCoef = 0.01;
         std::array<AsymmetricSlew, 4> slews;
+        std::array<MovementEcho, 4> movementEchoes;
+        MovementGrain movementGrain;
         double delayL = 0.0;
         double delayR = 0.0;
     };
@@ -256,6 +283,10 @@ namespace driftloom
 
         // Influence from Wander (see TremorMotion), and the pitch movement it follows.
         void setWanderInfluence(double n) noexcept { motion.setWanderInfluence(n); }
+
+        // Pace borrows from Echo and from Dust (see Pace.h and TremorMotion).
+        void setMovementEcho(double n) noexcept { motion.setMovementEcho(n); }
+        void setMovementGrain(double n) noexcept { motion.setMovementGrain(n); }
         void setWanderCents(double cents) noexcept { wanderCents = cents; }
 
         int latencySamples() const noexcept { return baseSamples; }

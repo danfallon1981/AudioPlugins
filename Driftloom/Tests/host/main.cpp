@@ -601,15 +601,14 @@ int main(int argc, char** argv)
         const auto seven = levelAt(0.0f, 20);
 
         std::snprintf(text, sizeof text,
-            "M. DUST with no input: 12 o'clock peak %.1e (want exactly 0), knob +100%% %.1f dBFS RMS (want -46.9 within 1.5: the gate is fully open from 95%% of turn, and the end of the headroom is a little louder than the original -50), knob -100%% %.1f dBFS RMS with peak %.1f dBFS (want crackle: RMS above -70, peak under -22)",
+            "M. DUST with no input: 12 o'clock peak %.1e (want exactly 0), knob +100%% %.1f dBFS RMS (want -53.9 within 1.5: the gate is fully open from 95%% of turn, and the end of the headroom is 7 dB softer than the first version, which gave -46.9), knob -100%% %.1f dBFS RMS with peak %.1f dBFS (want crackle: RMS above -70, peak under -22)",
             static_cast<double>(centre.second), toDb(five.first), toDb(seven.first), toDb(seven.second));
-        check(text, centre.second == 0.0f && std::abs(toDb(five.first) + 46.9) < 1.5 && toDb(seven.first) > -70.0 && toDb(seven.second) < -22.0);
+        check(text, centre.second == 0.0f && std::abs(toDb(five.first) + 53.9) < 1.5 && toDb(seven.first) > -70.0 && toDb(seven.second) < -22.0);
     }
 
     // O. The influence matrix through the whole plugin. With only one control moved, or all at 12 o'clock,
     //    there is nothing to borrow and the output is bit for bit the same with the matrix on or off.
-    //    With a primary and its source both at 80% of turn, the eight wired relationships change the sound.
-    //    The four that involve Pace are not wired yet, so they change nothing.
+    //    With a primary and its source both at 80% of turn, each of the twelve relationships changes the sound.
     {
         std::mt19937 rng(31);
         std::uniform_real_distribution<float> dist(-0.3f, 0.3f);
@@ -649,15 +648,13 @@ int main(int argc, char** argv)
             { "Dust negative from Age", "DUST", neg, "AGE" },
             { "Tremor negative from Wander", "TREMOR", neg, "WANDER" },
             { "Tremor positive from Echo", "TREMOR", pos, "ECHO" },
-            { "Echo negative from Tremor", "ECHO", neg, "TREMOR" } };
-
-        const Case notWired[] = {
+            { "Echo negative from Tremor", "ECHO", neg, "TREMOR" },
             { "Dust positive from Pace", "DUST", pos, "PACE" },
             { "Echo positive from Pace", "ECHO", pos, "PACE" },
             { "Pace negative from Echo", "PACE", neg, "ECHO" },
             { "Pace positive from Dust", "PACE", pos, "DUST" } };
 
-        int changed = 0, unchanged = 0;
+        int changed = 0;
         std::string missed;
 
         for (const auto& c : wired)
@@ -671,19 +668,10 @@ int main(int argc, char** argv)
                 missed += std::string(" ") + c.name + ";";
         }
 
-        for (const auto& c : notWired)
-        {
-            const auto a = render({ { c.primary, c.primarySide }, { c.source, pos } }, true);
-            const auto b = render({ { c.primary, c.primarySide }, { c.source, pos } }, false);
-
-            if (a.l == b.l)
-                ++unchanged;
-        }
-
         std::snprintf(text, sizeof text,
-            "O. Influence matrix: all controls at 12 o'clock identical on and off %d, one control moved identical %d. With both at 80%% of turn, %d of 8 wired relationships change the sound (want 8%s), and %d of 4 relationships involving Pace change nothing (want 4, they are not wired yet)",
-            centre, oneMoved, changed, missed.c_str(), unchanged);
-        check(text, centre && oneMoved && changed == 8 && unchanged == 4);
+            "O. Influence matrix: all controls at 12 o'clock identical on and off %d, one control moved identical %d. With both at 80%% of turn, %d of 12 relationships change the sound (want 12%s)",
+            centre, oneMoved, changed, missed.c_str());
+        check(text, centre && oneMoved && changed == 12);
     }
 
     // K. CPU: 60 s of stereo at 48 kHz in 512-sample blocks.

@@ -74,6 +74,11 @@ namespace driftloom
             stepSeconds = static_cast<double>(wanderControlInterval) / sampleRate;
             knobCoef = 1.0 - std::exp(-stepSeconds / wanderKnobSmoothSeconds);
 
+            for (size_t i = 0; i < movementEchoes.size(); ++i)
+                movementEchoes[i].prepare(stepSeconds, seed ^ (0x7E57EC40ull + i * 0x9E3779B9ull));
+
+            movementGrain.prepare(stepSeconds, seed ^ 0x6A09E667F3BCC908ull);
+
             reset(seed);
         }
 
@@ -94,6 +99,11 @@ namespace driftloom
             slewWow.reset();
             slewFlutter.reset();
 
+            for (size_t i = 0; i < movementEchoes.size(); ++i)
+                movementEchoes[i].reset(seed ^ (0x7E57EC40ull + i * 0x9E3779B9ull));
+
+            movementGrain.reset(seed ^ 0x6A09E667F3BCC908ull);
+
             drift.setCornerHz(wanderDriftHz, stepSeconds);
             flutter.setCornerHz(wanderFlutterHz, stepSeconds);
             wow.setCornerHz(wanderMapping(smoothedKnob).wowHz, stepSeconds);
@@ -112,6 +122,13 @@ namespace driftloom
         // Influence from Tremor (Wander turned negative): stick-slip jerks in the speed.
         // n runs -1.5 to +1.5. Positive gives small quick jerks, negative gives rarer, larger, slower slips.
         void setStickSlip(double n) noexcept { stickTarget = std::max(-influenceCap, std::min(influenceCap, n)); }
+
+        // Influences from the Pace relationships. Each runs -1.5 to +1.5 and does exactly nothing at 0.
+        //   Movement echo, borrowed by Pace from Echo: the slewed movement is heard again later. See Pace.h.
+        void setMovementEcho(double n) noexcept { for (auto& e : movementEchoes) e.setInfluence(n); }
+
+        //   Movement grain, borrowed by Pace from Dust: fine quick nudges in the movement. See Pace.h.
+        void setMovementGrain(double n) noexcept { movementGrain.setInfluence(n); }
 
         // Advance one control step. Returns the delay offset in seconds
         // (positive means more delay, so lower pitch).
@@ -149,6 +166,19 @@ namespace driftloom
                 slewDrift.follow(xDrift);
                 slewWow.follow(xWow);
                 slewFlutter.follow(xFlutter);
+            }
+
+            // Influences from Pace's relationships. Each returns its input untouched when it is off.
+            xDrift = movementEchoes[0].process(xDrift);
+            xWow = movementEchoes[1].process(xWow);
+            xFlutter = movementEchoes[2].process(xFlutter);
+
+            {
+                const double grain = movementGrain.step();
+
+                xDrift += grain;
+                xWow += grain;
+                xFlutter += grain;
             }
 
             // Influence: stick-slip jerks. Nothing is drawn from the random generator unless
@@ -219,6 +249,8 @@ namespace driftloom
         double smoothedPace = 0.0;
         double stickTarget = 0.0, stickSmoothed = 0.0, stickKick = 0.0, stickEnvelope = 0.0;
         AsymmetricSlew slewDrift, slewWow, slewFlutter;
+        std::array<MovementEcho, 3> movementEchoes;
+        MovementGrain movementGrain;
         double leakyOffset = 0.0;
         double offset = 0.0;
         double lastCents = 0.0;
@@ -269,6 +301,12 @@ namespace driftloom
         // Influences. Each runs -1.5 to +1.5 and does exactly nothing at 0.
         //   Stick-slip jerks in the speed, borrowed from Tremor.
         void setStickSlip(double n) noexcept { motion.setStickSlip(n); }
+
+        //   Pace borrows from Echo: the movement is heard again, later and fainter (see Pace.h).
+        void setMovementEcho(double n) noexcept { motion.setMovementEcho(n); }
+
+        //   Pace borrows from Dust: fine quick nudges are added to the movement (see Pace.h).
+        void setMovementGrain(double n) noexcept { motion.setMovementGrain(n); }
 
         //   The tone follows the speed, borrowed from Age: a gentle low-pass near 9 kHz whose cutoff
         //   moves by up to 1 kHz with the pitch. Positive n brightens as the pitch rises, negative darkens.

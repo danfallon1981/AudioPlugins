@@ -72,7 +72,7 @@ private:
     void resetModulation();
 
     // The six character controls. All six are built. PACE has no audio of its own: it is passed to
-    // Wander, Tremor and Echo, which change how their movement and repeats relate in time so the parameter list is final, and do nothing yet.
+    // Wander, Tremor and Echo, which change how their movement and repeats relate in time.
     std::atomic<float>* wanderParam = nullptr;
     std::atomic<float>* ageParam = nullptr;
     std::atomic<float>* dustParam = nullptr;

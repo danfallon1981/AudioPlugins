@@ -246,8 +246,7 @@ void DriftloomAudioProcessor::processBlock(
     age.setKnob(static_cast<double>(ageParam->load()) * 2.0 - 1.0);
 
     // The influence matrix: each control borrows a little character from a neighbour.
-    // It reads the raw knob positions only. Four of the twelve relationships involve
-    // Pace and are not wired yet.
+    // It reads the raw knob positions only. All twelve relationships are wired.
     {
         const auto bipolar = [](const std::atomic<float>* p) { return static_cast<double>(p->load()) * 2.0 - 1.0; };
 
@@ -266,6 +265,14 @@ void DriftloomAudioProcessor::processBlock(
         tremor.setWanderInfluence(v[driftloom::TremorNegFromWander]);
         echo.setFlutterInfluence(v[driftloom::TremorPosFromEcho]);
         echo.setJitterInfluence(v[driftloom::EchoNegFromTremor]);
+
+        // The four that involve Pace.
+        dust.setPaceInfluence(v[driftloom::DustPosFromPace]);
+        echo.setLoosenessInfluence(v[driftloom::EchoPosFromPace]);
+        wander.setMovementEcho(v[driftloom::PaceNegFromEcho]);
+        tremor.setMovementEcho(v[driftloom::PaceNegFromEcho]);
+        wander.setMovementGrain(v[driftloom::PacePosFromDust]);
+        tremor.setMovementGrain(v[driftloom::PacePosFromDust]);
     }
     echo.setKnob(static_cast<double>(echoParam->load()) * 2.0 - 1.0);
     dust.setKnob(static_cast<double>(dustParam->load()) * 2.0 - 1.0);

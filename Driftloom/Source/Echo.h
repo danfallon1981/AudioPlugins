@@ -131,6 +131,7 @@ namespace driftloom
             glideCoef = 1.0 - std::exp(-1.0 / (echoGlideSeconds * sampleRate));
             maxStep = echoMaxSlope / sampleRate;
             stretchCoef = 1.0 - std::exp(-1.0 / (echoStretchGlideSeconds * sampleRate));
+            looseCoef = 1.0 - std::exp(-1.0 / (0.05 * sampleRate));
             dcCoef = 1.0 - 6.283185307179586 * echoDcBlockHz / sampleRate;
 
             // Two seconds of delay: the longest time, the extra taps, and the movement.
@@ -172,7 +173,7 @@ namespace driftloom
 
         // Influences. Each runs -1.5 to +1.5 and does exactly nothing at 0.
         //
-        // From Pace and the others the matrix gives Echo two. Stereo flutter on the return, borrowed
+        // The matrix gives Echo three. Stereo flutter on the return, borrowed
         // by Tremor from Echo: independent slow gain movement on each side, about 1 dB RMS at 1.
         // Positive follows a long Echo (slow, 0.8 Hz), negative a short one (quick, 5 Hz).
         void setFlutterInfluence(double n) noexcept { flutterTarget = std::max(-1.5, std::min(1.5, n)); }
@@ -181,6 +182,16 @@ namespace driftloom
         // do not make a static comb: 0.1 ms between the sides and 0.015 ms RMS of jitter at 1.
         // Positive is quick (4 Hz), negative slow (0.6 Hz).
         void setJitterInfluence(double n) noexcept { jitterTarget = std::max(-1.5, std::min(1.5, n)); }
+
+        // Looseness in the repeat spacing, borrowed from Pace (Echo turned positive). The spacing of the
+        // repeats wanders by a small, smooth, random amount on top of Pace's own drag or rush. Positive n
+        // (Pace forward) is quicker and smaller: 0.3 Hz corner, 0.22% RMS of the spacing at 1. Negative n
+        // (Pace laid back) is slower and broader: 0.08 Hz corner, 0.6% RMS. It never touches the first
+        // reflection, only the later ones. n runs -1.5 to +1.5 and does exactly nothing at 0.
+        void setLoosenessInfluence(double n) noexcept { looseTarget = std::max(-1.5, std::min(1.5, n)); }
+
+        // Test window: the change in repeat spacing this influence is making right now (0.01 is 1%).
+        double loosenessNow() const noexcept { return looseNow; }
 
         // Test windows: the gain on each side, and the delay offset on each side in seconds.
         double flutterGainNow(int channel) const noexcept { return static_cast<double>(flutterGain[static_cast<size_t>(channel)]); }
@@ -202,6 +213,7 @@ namespace driftloom
 
             // The repeat spacing glides every sample, so the feedback delay never steps.
             stretch += stretchCoef * (stretchTarget - stretch);
+            looseNow += looseCoef * (looseGoal - looseNow);
 
             // The delay slides towards its target, with a limit on how fast it can move.
             {
@@ -233,7 +245,8 @@ namespace driftloom
 
                 // The feedback comes from a slightly different place on the tape, so the
                 // second and later repeats drift against the first by the stretch each time.
-                const float feedbackTap = std::abs(stretch) < 1.0e-9 ? first : lines[c].read(delayC * static_cast<float>(1.0 + stretch));
+                const double spacing = stretch + looseNow;
+                const float feedbackTap = std::abs(spacing) < 1.0e-9 ? first : lines[c].read(delayC * static_cast<float>(1.0 + spacing));
 
                 float taps = first;
 
@@ -284,6 +297,11 @@ namespace driftloom
             for (auto& w : flutterWalk) w.reset();
             for (auto& w : jitterWalk) w.reset();
 
+            looseRng.reseed(seed ^ 0x2545F4914F6CDD1Dull);
+            looseWalk.reset();
+            looseSmoothed = looseTarget;
+            looseGoal = looseNow = 0.0;
+
             flutterGain = { 1.0f, 1.0f };
             jitterNow = { 0.0f, 0.0f };
             jitterStep = { 0.0f, 0.0f };
@@ -326,6 +344,20 @@ namespace driftloom
             // Influences. Nothing is drawn from the generator unless one is on.
             flutterSmoothed += knobCoef * (flutterTarget - flutterSmoothed);
             jitterSmoothed += knobCoef * (jitterTarget - jitterSmoothed);
+            looseSmoothed += knobCoef * (looseTarget - looseSmoothed);
+
+            if (std::abs(looseSmoothed) > 1.0e-6)
+            {
+                const double mag = std::abs(looseSmoothed);
+                const bool forward = looseSmoothed > 0.0;
+
+                looseWalk.setCornerHz(forward ? 0.3 : 0.08, static_cast<double>(echoControlInterval) / fs);
+                looseGoal = (forward ? 0.0022 : 0.006) * mag * std::max(-2.5, std::min(2.5, looseWalk.step(looseRng)));
+            }
+            else
+            {
+                looseGoal = 0.0;
+            }
 
             const double stepSeconds = static_cast<double>(echoControlInterval) / fs;
 
@@ -373,6 +405,9 @@ namespace driftloom
         double stretchTarget = 0.0;
 
         Rng influenceRng;
+        Rng looseRng;
+        SmoothWalk looseWalk;
+        double looseTarget = 0.0, looseSmoothed = 0.0, looseGoal = 0.0, looseNow = 0.0, looseCoef = 0.001;
         std::array<OrnsteinUhlenbeck, 2> flutterWalk;
         std::array<SmoothWalk, 2> jitterWalk;
         double flutterTarget = 0.0, flutterSmoothed = 0.0, jitterTarget = 0.0, jitterSmoothed = 0.0;

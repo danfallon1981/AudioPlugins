@@ -13,7 +13,7 @@ Two kinds, both runnable without a DAW. Run them before handing over any change.
     g++ -std=c++17 -O2 -o echo_test echo_test.cpp && ./echo_test                      # time, level, feedback, darkening, stability, glide, pitch, bleed (about 2 minutes)
     g++ -std=c++17 -O2 -o dust_test dust_test.cpp && ./dust_test                      # level, colour, ticks, pops, gate, repeatability (about 1 minute)
     g++ -std=c++17 -O2 -o pace_test pace_test.cpp && ./pace_test                      # slew feel, sizes kept, repeat spacing, no drift (about 1 minute)
-    g++ -std=c++17 -O2 -o influence_test influence_test.cpp && ./influence_test      # the matrix and its eight hooks (about 2 minutes)
+    g++ -std=c++17 -O2 -o influence_test influence_test.cpp && ./influence_test      # the matrix and its twelve hooks (about 6 minutes)
 
 Each prints one line per check and ends with FAILS: 0 when everything passes.
 

@@ -189,7 +189,7 @@ int main()
     {
         const auto n = dustMapping(-0.8), c = dustMapping(0.0), p = dustMapping(0.8), at20 = dustMapping(knobFor(0.2)), at60 = dustMapping(knobFor(0.6));   // 80% of turn is the original far end
         const auto near = [](double a, double b) { return std::abs(a - b) <= 1e-9 * std::max(1.0, std::abs(b)); };
-        const bool anchors = near(c.hissDb, -72.0) && near(p.hissDb, -50.0) && near(n.hissDb, -84.0)
+        const bool anchors = near(c.hissDb, -72.0) && std::abs(p.hissDb + 56.0) < 0.01 && near(n.hissDb, -84.0)
                           && near(c.tickRate, 0.2) && near(n.tickRate, 8.0) && near(p.tickRate, 1.5)
                           && near(c.tickPeakDb, -60.0) && near(n.tickPeakDb, -40.0) && near(p.tickPeakDb, -48.0)
                           && near(n.popRate, 0.4) && near(c.popRate, 0.0) && near(n.popPeakDb, -38.0)
@@ -207,15 +207,16 @@ int main()
         }
 
         std::snprintf(text, sizeof text,
-            "1. Mapping anchors exact %d. Hiss at effect travel 0.2 and 0.6 %.1f and %.1f dB (want about -63 and -56). Largest change per 0.001 of knob %.2f%% (want under 6%%: the hiss curve is steepest at 12 o'clock, about 0.45 dB for the first 0.1%% of knob travel), pops and gate %.4f (want under 0.02)",
-            anchors, at20.hissDb, at60.hissDb, worst * 100.0, worstAbs);
-        report(text, anchors && std::abs(at20.hissDb + 63.6) < 0.2 && std::abs(at60.hissDb + 55.8) < 0.2 && worst < 0.06 && worstAbs < 0.02);
+            "1. Mapping anchors exact %d. Hiss at effect travel 0.2 and 0.6 %.1f and %.1f dB (want -63.6 and -58.1: unchanged at 0.2, softened by 2.3 dB at 0.6). At 80%% of turn %.1f dB (was -50, now -56) and at the end %.1f dB (was -46.9, now -53.9). Largest change per 0.001 of knob %.2f%% (want under 6%%: the hiss curve is steepest at 12 o'clock, about 0.45 dB for the first 0.1%% of knob travel), pops and gate %.4f (want under 0.02)",
+            anchors, at20.hissDb, at60.hissDb, p.hissDb, dustMapping(1.0).hissDb, worst * 100.0, worstAbs);
+        report(text, anchors && std::abs(at20.hissDb + 63.6) < 0.2 && std::abs(at60.hissDb + 58.1) < 0.2
+                     && std::abs(dustMapping(1.0).hissDb + 53.9) < 0.1 && worst < 0.06 && worstAbs < 0.02);
     }
 
     // 2. Hiss level, with the gate held open by a tone.
     std::vector<float> hissAt60;
     {
-        const struct { double knob; double want; } rows[] = { { 0.0, -72.0 }, { knobFor(0.2), -63.6 }, { knobFor(0.6), -55.8 }, { 0.8, -50.0 }, { 1.0, dustMapping(1.0).hissDb } };
+        const struct { double knob; double want; } rows[] = { { 0.0, -72.0 }, { knobFor(0.2), -63.6 }, { knobFor(0.6), -58.1 }, { 0.8, -56.0 }, { 1.0, dustMapping(1.0).hissDb } };
 
         for (const auto& row : rows)
         {

@@ -23,6 +23,8 @@ static void report(const char* label, bool ok)
         ++fails;
 }
 
+static bool w0Same(const std::vector<double>& a, const std::vector<double>& b) { return a == b; }
+
 static double db(double ratio) { return 20.0 * std::log10(std::max(ratio, 1e-12)); }
 
 static std::array<double, 6> knobs(double wander, double age, double dust, double tremor, double echo, double pace)
@@ -70,7 +72,7 @@ static double toneAmplitude(const std::vector<float>& x, long from, long length,
 //==============================================================================
 int main()
 {
-    char text[800];
+    char text[2400];
 
     //==========================================================================
     // The matrix itself.
@@ -808,6 +810,378 @@ int main()
         report(text, l0 == lp && r0 == rp && std::abs(d1 - 0.1e-3) < 0.01e-3 && std::abs(leftEarly / fs - 0.1e-3) < 0.03e-3
                      && j1 > 0.008e-3 && j1 < 0.025e-3 && s1 < 0.003);
         (void) d0; (void) j0; (void) s0; (void) jn; (void) sn; (void) dp; (void) jp; (void) sp; (void) sn;
+    }
+
+    //==========================================================================
+    // The four relationships that involve Pace.
+
+    // 14. DUST positive from PACE: the hiss breathes.
+    {
+        struct Breath { double rms, peak; long crossings; double outputDb; };
+
+        const auto run = [&](double n, bool plainCall, std::vector<float>* out)
+        {
+            DustEngine e;
+            e.prepare(fs, 23);
+            e.setKnob(0.8);
+
+            if (! plainCall)
+                e.setPaceInfluence(n);
+
+            e.reset(23);
+
+            Breath b { 0, 0, 0, 0 };
+            double sq = 0, outSq = 0, prev = 0;
+            long count = 0, outCount = 0;
+            const long total = static_cast<long>(600 * fs), skip = static_cast<long>(20 * fs);
+
+            for (long i = 0; i < total; ++i)
+            {
+                const float x = 0.05f * static_cast<float>(std::sin(0.13 * static_cast<double>(i)));
+                float l = x, r = x;
+                e.processStereo(l, r);
+
+                if (out && i < skip)
+                    out->push_back(l - x);
+
+                if (i >= skip)
+                {
+                    outSq += static_cast<double>(l - x) * (l - x);
+                    ++outCount;
+                }
+
+                if (i >= skip && i % 32 == 0)
+                {
+                    const double v = e.breathDbNow();
+                    sq += v * v;
+                    b.peak = std::max(b.peak, std::abs(v));
+                    b.crossings += (prev * v < 0.0) ? 1 : 0;
+                    prev = v;
+                    ++count;
+                }
+            }
+
+            b.rms = std::sqrt(sq / static_cast<double>(std::max(1L, count)));
+            b.outputDb = db(std::sqrt(outSq / static_cast<double>(outCount)));
+            return b;
+        };
+
+        std::vector<float> zero, plain;
+        const Breath b0 = run(0.0, false, &zero), bPlain = run(0.0, true, &plain);
+        const Breath fwd = run(1.0, false, nullptr), lay = run(-1.0, false, nullptr), big = run(1.5, false, nullptr);
+
+        std::snprintf(text, sizeof text,
+            "14. Hiss breathing, for Pace: at 0 the dust is bit for bit unchanged %d, and the breath is exactly %.1f dB. At +1 (Pace forward) it moves the hiss %.2f dB RMS with %ld swings of sign in 580 s, at -1 (laid back) %.2f dB RMS with %ld (want 1.5 to 3.0 dB RMS each, and forward at least 2.5 times as busy), at 1.5 the peak is %.2f dB (want 6.0 at most). The hiss level overall moves %.2f dB against no influence (want under 1.0)",
+            zero == plain && b0.outputDb == bPlain.outputDb, b0.peak, fwd.rms, fwd.crossings, lay.rms, lay.crossings, big.peak, fwd.outputDb - b0.outputDb);
+        report(text, zero == plain && b0.peak == 0.0 && fwd.rms > 1.5 && fwd.rms < 3.0 && lay.rms > 1.5 && lay.rms < 3.0
+                     && static_cast<double>(fwd.crossings) > 2.5 * static_cast<double>(lay.crossings)
+                     && big.peak <= 6.0 + 1.0e-9 && std::abs(fwd.outputDb - b0.outputDb) < 1.0);
+    }
+
+    // 15. ECHO positive from PACE: looseness in the repeat spacing.
+    {
+        struct Loose { double rmsPercent, peakPitchCents; long crossings; double tailPeak; };
+
+        const auto run = [&](double n, bool plainCall, std::vector<float>* out)
+        {
+            EchoEngine e;
+            e.prepare(fs, 31);
+            e.setKnob(0.8);   // the original far end: 700 ms
+
+            if (! plainCall)
+                e.setLoosenessInfluence(n);
+
+            e.reset(31);
+
+            Loose r { 0, 0, 0, 0 };
+            double sq = 0, last = 0, prev = 0, steepest = 0;
+            long count = 0;
+            const long total = static_cast<long>(300 * fs), skip = static_cast<long>(10 * fs);
+
+            for (long i = 0; i < total; ++i)
+            {
+                float l = i == 5000 ? 0.5f : 0.0f, rr = l;
+                e.processStereo(l, rr, 0.0);
+
+                if (out && i < 90000)
+                    out->push_back(l);
+
+                if (i > static_cast<long>(50 * fs) && i < static_cast<long>(60 * fs))
+                    r.tailPeak = std::max(r.tailPeak, static_cast<double>(std::abs(l)));
+
+                const double v = e.loosenessNow();
+
+                if (i >= skip)
+                {
+                    sq += v * v;
+                    steepest = std::max(steepest, std::abs(v - last) * fs);
+                    r.crossings += (prev * v < 0.0) ? 1 : 0;
+                    ++count;
+                }
+
+                last = v;
+                prev = v;
+            }
+
+            r.rmsPercent = 100.0 * std::sqrt(sq / static_cast<double>(count));
+            r.peakPitchCents = centsPerSpeedFraction * steepest * 0.7;   // slope of the spacing times the 0.7 s delay
+            return r;
+        };
+
+        std::vector<float> zero, plain, on;
+        const Loose l0 = run(0.0, false, &zero), lPlain = run(0.0, true, &plain);
+        const Loose fwd = run(1.0, false, &on), lay = run(-1.0, false, nullptr), big = run(1.5, false, nullptr), bigLay = run(-1.5, false, nullptr);
+
+        // The first reflection and everything before the second repeat is untouched.
+        bool firstSame = true;
+
+        for (size_t i = 0; i < 66000; ++i)
+            firstSame = firstSame && on[i] == zero[i];
+
+        std::snprintf(text, sizeof text,
+            "15. Repeat looseness, for Pace: at 0 the echo is bit for bit unchanged %d. The first reflection and the sound up to the second repeat are identical with it at +1: %d. Spacing moves %.2f%% RMS at +1 (forward, want 0.12 to 0.4) and %.2f%% RMS at -1 (laid back, want 0.3 to 0.9), forward changes sign %ld times in 290 s and laid back %ld (want forward at least 2.5 times as busy). Repeat pitch bends by at most %.1f cents at +1 and %.1f at -1, %.1f and %.1f at 1.5 (want under 25 at 1). The output 50 to 60 s after the click is %.1e at +1.5 and %.1e at -1.5 (want under 1e-4, so the loop still dies away)",
+            zero == plain && l0.rmsPercent == lPlain.rmsPercent, firstSame, fwd.rmsPercent, lay.rmsPercent, fwd.crossings, lay.crossings,
+            fwd.peakPitchCents, lay.peakPitchCents, big.peakPitchCents, bigLay.peakPitchCents, big.tailPeak, bigLay.tailPeak);
+        report(text, zero == plain && firstSame && l0.rmsPercent == 0.0
+                     && fwd.rmsPercent > 0.12 && fwd.rmsPercent < 0.4 && lay.rmsPercent > 0.3 && lay.rmsPercent < 0.9
+                     && static_cast<double>(fwd.crossings) > 2.5 * static_cast<double>(lay.crossings)
+                     && fwd.peakPitchCents < 25.0 && lay.peakPitchCents < 25.0
+                     && big.tailPeak < 1.0e-4 && bigLay.tailPeak < 1.0e-4);
+    }
+
+    // 16. PACE negative from ECHO: the movement is heard again, later and fainter.
+    {
+        struct Run { std::vector<double> cents; double maxOffset, maxStep; };
+
+        const auto wander = [&](double n, bool plainCall)
+        {
+            WanderMotion m;
+            m.prepare(fs, 11);
+            m.setKnob(0.0);
+            m.setPaceKnob(-0.8);
+
+            if (! plainCall)
+                m.setMovementEcho(n);
+
+            m.reset(11);
+
+            Run r { {}, 0, 0 };
+            double last = 0;
+
+            for (long i = 0; i < static_cast<long>(600 / m.stepDuration()); ++i)
+            {
+                m.step();
+                const double c = m.lastPitchCents();
+                r.cents.push_back(c);
+                r.maxOffset = std::max(r.maxOffset, std::abs(m.currentOffset()));
+
+                if (i > 10)
+                    r.maxStep = std::max(r.maxStep, std::abs(c - last));
+
+                last = c;
+            }
+
+            return r;
+        };
+
+        const auto rms = [](const std::vector<double>& v)
+        {
+            double sq = 0;
+
+            for (size_t i = 3000; i < v.size(); ++i)
+                sq += v[i] * v[i];
+
+            return std::sqrt(sq / static_cast<double>(v.size() - 3000));
+        };
+
+        const auto correlation = [&](const std::vector<double>& v, double lagSeconds)
+        {
+            const size_t lag = static_cast<size_t>(lagSeconds / (32.0 / fs));
+            double a = 0, b = 0;
+
+            for (size_t i = lag + 3000; i < v.size(); ++i)
+            {
+                a += v[i] * v[i - lag];
+                b += v[i] * v[i];
+            }
+
+            return a / b;
+        };
+
+        const Run w0 = wander(0.0, false), wPlain = wander(0.0, true);
+        const Run near1 = wander(-1.0, false), far1 = wander(1.0, false), near15 = wander(-1.5, false), far15 = wander(1.5, false);
+
+        // Tremor: the same checks on the gain and timing it produces.
+        const auto tremor = [&](double n, bool plainCall, std::vector<double>* out)
+        {
+            TremorMotion m;
+            m.prepare(fs, 13);
+            m.setKnob(0.0);
+            m.setPaceKnob(-0.8);
+
+            if (! plainCall)
+                m.setMovementEcho(n);
+
+            m.reset(13);
+
+            double sq = 0, peakDelay = 0;
+            long count = 0;
+
+            for (long i = 0; i < static_cast<long>(600 / m.stepDuration()); ++i)
+            {
+                const auto f = m.step(0.3);
+
+                if (out)
+                    out->push_back(f.gainL + f.delayL);
+
+                if (i > 3000)
+                {
+                    const double d = 20.0 * std::log10(f.gainL);
+                    sq += d * d;
+                    peakDelay = std::max(peakDelay, std::abs(f.delayL));
+                    ++count;
+                }
+            }
+
+            return std::make_pair(std::sqrt(sq / static_cast<double>(count)), peakDelay);
+        };
+
+        std::vector<double> t0v, tPlainV;
+        const auto t0 = tremor(0.0, false, &t0v), tPlain = tremor(0.0, true, &tPlainV);
+        const auto tNear = tremor(-1.0, false, nullptr), tFar = tremor(1.0, false, nullptr), tBig = tremor(-1.5, false, nullptr);
+
+        const double base = rms(w0.cents);
+        const double nearGain = rms(near1.cents) / base, farGain = rms(far1.cents) / base;
+        const double lagNear0 = correlation(w0.cents, 0.3), lagNear1 = correlation(near1.cents, 0.3);
+        const double lagFar0 = correlation(w0.cents, 1.2), lagFar1 = correlation(far1.cents, 1.2), lagFar15 = correlation(far15.cents, 1.2);
+
+        std::snprintf(text, sizeof text,
+            "16. Movement echo, for Pace: at 0 Wander and Tremor are bit for bit unchanged %d. Pitch movement size against none: %.2f with a close copy (-1) and %.2f with a distant one (+1) (want 0.95 to 1.35). Correlation of the pitch with itself 0.3 s earlier goes %.2f to %.2f with the close copy (want up by 0.05), 1.2 s earlier goes %.2f to %.2f with the distant one (want up by 0.1), and stays %.2f at 1.5 (want under 0.6, so no regular pattern). Largest offset %.1f ms at 1.5 (want under 30) and largest step %.2f cents per modulation step against %.2f without (want under 2 times). Tremor level movement %.3f, %.3f and %.3f dB RMS at 0, -1 and +1 (want within 0.8 to 1.4 times of the first), timing peak %.3f ms at -1.5 (want under 0.1)",
+            w0.cents == wPlain.cents && t0v == tPlainV && t0.first == tPlain.first, nearGain, farGain, lagNear0, lagNear1, lagFar0, lagFar1, lagFar15,
+            std::max(near15.maxOffset, far15.maxOffset) * 1000.0, std::max(near15.maxStep, far15.maxStep), w0.maxStep,
+            t0.first, tNear.first, tFar.first, tBig.second * 1000.0);
+        report(text, w0.cents == wPlain.cents && t0v == tPlainV
+                     && nearGain > 0.95 && nearGain < 1.35 && farGain > 0.95 && farGain < 1.35
+                     && lagNear1 > lagNear0 + 0.05 && lagFar1 > lagFar0 + 0.1 && lagFar15 < 0.6
+                     && std::max(near15.maxOffset, far15.maxOffset) < 0.030
+                     && std::max(near15.maxStep, far15.maxStep) < 2.0 * w0.maxStep + 0.01
+                     && tNear.first > 0.8 * t0.first && tNear.first < 1.4 * t0.first && tFar.first > 0.8 * t0.first && tFar.first < 1.4 * t0.first
+                     && tBig.second < 0.0001);
+    }
+
+    // 17. PACE positive from DUST: fine, quick nudges in the movement.
+    {
+        const auto wander = [&](double n, bool plainCall, double wanderKnob, double* maxOffset)
+        {
+            WanderMotion m;
+            m.prepare(fs, 11);
+            m.setKnob(wanderKnob);
+            m.setPaceKnob(0.8);
+
+            if (! plainCall)
+                m.setMovementGrain(n);
+
+            m.reset(11);
+
+            std::vector<double> v;
+            double mo = 0;
+
+            for (long i = 0; i < static_cast<long>(600 / m.stepDuration()); ++i)
+            {
+                m.step();
+                v.push_back(m.lastPitchCents());
+                mo = std::max(mo, std::abs(m.currentOffset()));
+            }
+
+            if (maxOffset)
+                *maxOffset = mo;
+
+            return v;
+        };
+
+        struct Added { double rms, peak, eventsPerSecond; };
+
+        const auto added = [&](const std::vector<double>& on, const std::vector<double>& off)
+        {
+            Added a { 0, 0, 0 };
+            double sq = 0;
+            long events = 0;
+            bool high = false;
+
+            for (size_t i = 3000; i < on.size(); ++i)
+            {
+                const double d = on[i] - off[i];
+                sq += d * d;
+                a.peak = std::max(a.peak, std::abs(d));
+
+                const bool now = std::abs(d) > 0.7;
+                events += (now && ! high) ? 1 : 0;
+                high = now;
+            }
+
+            const double seconds = static_cast<double>(on.size() - 3000) * 32.0 / fs;
+            a.rms = std::sqrt(sq / static_cast<double>(on.size() - 3000));
+            a.eventsPerSecond = static_cast<double>(events) / seconds;
+            return a;
+        };
+
+        double offHiss = 0, offCrackle = 0, offBig = 0;
+        const auto base = wander(0.0, true, 0.0, nullptr);
+        const auto zero = wander(0.0, false, 0.0, nullptr);
+        const auto hiss = wander(1.0, false, 0.0, &offHiss), crackle = wander(-1.0, false, 0.0, &offCrackle), big = wander(-1.5, false, 0.0, &offBig);
+
+        const Added aHiss = added(hiss, base), aCrackle = added(crackle, base), aBig = added(big, base);
+
+        // Tremor.
+        const auto tremor = [&](double n, bool plainCall, std::vector<double>* out)
+        {
+            TremorMotion m;
+            m.prepare(fs, 13);
+            m.setKnob(0.0);
+            m.setPaceKnob(0.8);
+
+            if (! plainCall)
+                m.setMovementGrain(n);
+
+            m.reset(13);
+
+            double sq = 0, peakDelay = 0;
+            long count = 0;
+
+            for (long i = 0; i < static_cast<long>(600 / m.stepDuration()); ++i)
+            {
+                const auto f = m.step(0.3);
+
+                if (out)
+                    out->push_back(f.gainL + f.delayL);
+
+                if (i > 3000)
+                {
+                    const double d = 20.0 * std::log10(f.gainL);
+                    sq += d * d;
+                    peakDelay = std::max(peakDelay, std::abs(f.delayL));
+                    ++count;
+                }
+            }
+
+            return std::make_pair(std::sqrt(sq / static_cast<double>(count)), peakDelay);
+        };
+
+        std::vector<double> t0v, tPlainV;
+        const auto t0 = tremor(0.0, false, &t0v), tPlain = tremor(0.0, true, &tPlainV);
+        const auto tHiss = tremor(1.0, false, nullptr), tCrackle = tremor(-1.0, false, nullptr), tBig = tremor(-1.5, false, nullptr);
+
+        std::snprintf(text, sizeof text,
+            "17. Movement grain, for Pace: at 0 Wander and Tremor are bit for bit unchanged %d, and the grain draws from its own random stream, so the rest of the movement is the same with it on (measured as the added movement below). Pitch movement added: %.2f cents RMS with hiss (+1, want 0.5 to 1.8) and %.2f with crackle (-1, want 0.5 to 2.2). Crackle makes %.2f nudges over 0.7 cents per second (want 0.7 to 3.0), hiss %.1f (want 3 to 15, a quick fidget). Largest nudge %.1f cents at -1 and %.1f at -1.5 (want under 12). Largest offset %.1f ms (want under 30). Tremor level movement %.3f, %.3f and %.3f dB RMS at 0, +1 and -1 (want within 0.8 to 1.4 times of the first), timing peak %.3f ms at -1.5 (want under 0.1)",
+            w0Same(base, zero) && t0v == tPlainV && t0.first == tPlain.first, aHiss.rms, aCrackle.rms, aCrackle.eventsPerSecond, aHiss.eventsPerSecond,
+            aCrackle.peak, aBig.peak, std::max({ offHiss, offCrackle, offBig }) * 1000.0, t0.first, tHiss.first, tCrackle.first, tBig.second * 1000.0);
+        report(text, w0Same(base, zero) && t0v == tPlainV
+                     && aHiss.rms > 0.5 && aHiss.rms < 1.8 && aCrackle.rms > 0.5 && aCrackle.rms < 2.2
+                     && aCrackle.eventsPerSecond > 0.7 && aCrackle.eventsPerSecond < 3.0 && aHiss.eventsPerSecond > 3.0 && aHiss.eventsPerSecond < 15.0
+                     && aCrackle.peak < 12.0 && aBig.peak < 12.0
+                     && std::max({ offHiss, offCrackle, offBig }) < 0.030
+                     && tHiss.first > 0.8 * t0.first && tHiss.first < 1.4 * t0.first && tCrackle.first > 0.8 * t0.first && tCrackle.first < 1.4 * t0.first
+                     && tBig.second < 0.0001);
     }
 
     std::printf("\nFAILS: %d\n", fails);
