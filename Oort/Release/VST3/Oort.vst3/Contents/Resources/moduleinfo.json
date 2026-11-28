@@ -1,0 +1,48 @@
+{
+  "Name": "Oort",
+  "Version": "0.1.0",
+  "Factory Info": {
+    "Vendor": "phreaddee",
+    "URL": "",
+    "E-Mail": "",
+    "Flags": {
+      "Unicode": true,
+      "Classes Discardable": false,
+      "Component Non Discardable": false,
+    },
+  },
+  "Classes": [
+    {
+      "CID": "ABCDEF019182FAEB506872654F6F7274",
+      "Category": "Audio Module Class",
+      "Name": "Oort",
+      "Vendor": "phreaddee",
+      "Version": "0.1.0",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Instrument",
+        "Synth",
+      ],
+      "Class Flags": 2,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+    {
+      "CID": "ABCDEF011234ABCD506872654F6F7274",
+      "Category": "Component Controller Class",
+      "Name": "Oort",
+      "Vendor": "phreaddee",
+      "Version": "0.1.0",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Instrument",
+        "Synth",
+      ],
+      "Class Flags": 2,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+  ],
+}
