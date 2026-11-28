@@ -1,14 +1,13 @@
 # DRIFTLOOM
 **User Guide**  
 
----
+
 
 ## What Driftloom Is
 Driftloom makes digital audio feel like a cherished old recording—warm, tactile, and alive—without making it sound broken. 
 
 Unlike traditional vintage plugins that rely on predictable loops or harsh distortion, Driftloom uses gentle, non-repeating movement that responds to the music you feed into it. It never repeats the exact same pattern twice, giving sterile synths, stiff MIDI instruments, and clean recordings the subtle, affectionate imperfections of magnetic tape and well-loved hardware.
 
----
 
 ## The Golden Rule: 12 O’Clock Is Home
 On most plugins, 12 o'clock means "off." On Driftloom, **12 o’clock is the sweet spot.** 
