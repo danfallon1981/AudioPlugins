@@ -1,23 +1,21 @@
 # DRIFTLOOM
-**User Guide**  
 
----
+## User Guide
 
-## What Driftloom Is
+
+
+### What Driftloom Is
 Driftloom makes digital audio feel like a cherished old recording—warm, tactile, and alive—without making it sound broken. 
 
 Unlike traditional vintage plugins that rely on predictable loops or harsh distortion, Driftloom uses gentle, non-repeating movement that responds to the music you feed into it. It never repeats the exact same pattern twice, giving sterile synths, stiff MIDI instruments, and clean recordings the subtle, affectionate imperfections of magnetic tape and well-loved hardware.
 
----
 
-## The Golden Rule: 12 O’Clock Is Home
+### The Golden Rule: 12 O’Clock Is Home
 On most plugins, 12 o'clock means "off." On Driftloom, **12 o’clock is the sweet spot.** 
 
 When you first load the plugin, all six character controls sit dead centre. This is Driftloom’s natural resting state—designed to add immediate warmth, subtle air, and gentle movement right out of the box. 
 
 Turning a knob to the **left** or **right** doesn’t make the sound "worse" or "better"—it simply steers the machine toward a different personality.
-
----
 
 ## The Six Controls
 
@@ -58,14 +56,10 @@ Changes how Driftloom leans into the groove. It does not change your tempo or qu
 * **Centre (12 o'clock):** Neutral, unhurried timing.
 * **Right (Positive):** Forward and eager. Movement reacts quickly to transients, and echoes lean slightly ahead to give the track momentum.
 
----
-
 ## Hidden Connections
 You may notice faint lines connecting the six controls around the outside of the panel. Underneath the surface, each control quietly borrows a little personality from its neighbours depending on which way you turn it. 
 
 You never need to program or manage these connections—just turn the knobs until it feels right, and the machine will naturally weave the controls together.
-
----
 
 ## Bottom Utility Strip
 * **INPUT:** Sets the level entering the machine. Pushing it hotter drives Driftloom’s natural soft-clipping warmth.
@@ -81,7 +75,6 @@ You never need to program or manage these connections—just turn the knobs unti
 * **Instant Tape Glue (Default):** Leave everything at **12 o’clock** and adjust **MIX** to taste. Ideal for softening harsh digital synths or gluing a drum bus together.
 * **Worn Cassette Loop:** Turn **AGE** left (`-40%`), push **WANDER** slightly right (`+25%`), and nudge **PACE** left (`-30%`) for a sluggish, warbly, intimate vibe.
 * **Wide Analog Air:** Push **AGE** right (`+45%`), bring **DUST** right (`+35%`), and set **ECHO** slightly right (`+20%`) to give dry vocals or acoustic guitar a lush, breathing halo.
-* **Midnight Vinyl Bed:** Mute your audio input, turn **DUST** all the way left (`-95%`) for crackle or all the way right (`+95%`) for warm hiss, and record the texture directly onto an audio track.
 
 ### Keys, Synths & Pads
 * **Faded Postcard Piano:** **AGE** `-35%`, **WANDER** `-25%`, **DUST** `-30%`, **ECHO** `+15%`, **PACE** `-20%`. Softens sharp hammer attacks, narrows the stereo spread, and adds slow, heavy pitch drift with light vinyl crackle—turning a bright digital grand into an upright recorded in a quiet room.
