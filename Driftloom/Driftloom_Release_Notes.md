@@ -126,7 +126,8 @@ Knobs map through a smooth monotone curve (slope between `0.94` and `1.4`):
 * **DSP Implementation:** Stereo `2 s` cubic-interpolated delay line without tempo sync. First tap is unfiltered; feedback loop runs through a 1-pole low-pass, `tanh(1.5x) / 1.5` saturator, `15 Hz` DC blocker, and soft limiter (`loop gain < 1` at all frequencies). Delay time tracks Wander's transport offset (`0.2x` at 7 o'clock, `0.3x` at 12, `0.6x` at 5), so repeats inherit realistic multi-head tape pitch drift without accumulating runaway detune. Knob changes pass through `50 ms` smoothing, a `150 ms` glide, and a `0.5 s/s` slope limit for click-free pitch slides without tape reversal.
 * **Negative-Side Thickening & Bleed Ghost:** At 7 o'clock, two extra taps at `1.9x` (`0.6` gain) and `3.1x` (`0.35` gain) create intimate doubling, accompanied by a non-recirculating **print-through bleed ghost** `0.55 s` later (`1.6 kHz` low-pass + 2 allpass stages per channel; `-30 dB` at 7 o'clock, `-39 dB` at 9 o'clock, silent from 12 o'clock upward).
 
-| Position | Delay Time (`45 * (6/45)^|p|` or `(700/45)^p`) | Wet Level | Feedback | Loop Low-Pass | Special Behaviour |
+
+| Position | Delay Time | Wet Level | Feedback | Loop Low-Pass | Special Behaviour |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **7 o'clock (80% L)** | `6.0 ms` (`13.4 ms` @ 9 o'clock) | `-10 dB` | `0.15` | `12 kHz` (open) | 3 short taps + `-30 dB` print-through bleed ghost at `0.55 s` |
 | **12 o'clock (Centre)** | `45.0 ms` | `-22 dB` | `0.12` | `8 kHz` | Single subtle reflection (`+0.7 dB` on steady tone) |
