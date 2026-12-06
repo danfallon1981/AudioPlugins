@@ -1,0 +1,48 @@
+{
+  "Name": "Caldera",
+  "Version": "0.1.0",
+  "Factory Info": {
+    "Vendor": "phreaddee",
+    "URL": "",
+    "E-Mail": "",
+    "Flags": {
+      "Unicode": true,
+      "Classes Discardable": false,
+      "Component Non Discardable": false,
+    },
+  },
+  "Classes": [
+    {
+      "CID": "ABCDEF019182FAEB50687265436C6472",
+      "Category": "Audio Module Class",
+      "Name": "Caldera",
+      "Vendor": "phreaddee",
+      "Version": "0.1.0",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Fx",
+        "Distortion",
+      ],
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+    {
+      "CID": "ABCDEF011234ABCD50687265436C6472",
+      "Category": "Component Controller Class",
+      "Name": "Caldera",
+      "Vendor": "phreaddee",
+      "Version": "0.1.0",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Fx",
+        "Distortion",
+      ],
+      "Class Flags": 0,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+  ],
+}
