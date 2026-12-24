@@ -25,7 +25,7 @@ Each instrument in the suite explores organic modulation, unpredictable timbral 
   * The compiled **`.vst3`** plugin bundle (`arm64`)
   * **`*_User_Guide.md`** — Musician's manual and starting-point patches
   * **`*_Release_Notes.md`** — Feature overview and full parameter/automation map
-  * **`*_signal_flow_schematic_BW.pdf`** — Print-ready technical signal flow and control schematic
+  * **`*_signal_flow_schematic.pdf`** — Print-ready technical signal flow and control schematic
   * **`README.md`** — Instrument-specific setup and routing notes
 
 ---
