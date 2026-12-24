@@ -21,7 +21,7 @@ Each instrument in the suite explores organic modulation, unpredictable timbral 
 ## Repository Layout
 
 * **`Oort/`, `Fluxion/`, `Driftloom/`, `Caldera/`, `Aetheris/`** — Complete C++ / JUCE 8 source code, CMake build configurations, embedded fonts, and standalone DSP/host test suites for each plugin.
-* **`VTS/`** — Pre-packaged release `.zip` archives for each instrument. Every release zip contains:
+* **`VST/`** — Pre-packaged release `.zip` archives for each instrument. Every release zip contains:
   * The compiled **`.vst3`** plugin bundle (`arm64`)
   * **`*_User_Guide.md`** — Musician's manual and starting-point patches
   * **`*_Release_Notes.md`** — Feature overview and full parameter/automation map
@@ -32,7 +32,7 @@ Each instrument in the suite explores organic modulation, unpredictable timbral 
 
 ## Quick Installation (macOS Apple Silicon)
 
-1. **Download & Unzip:** Grab the `.zip` archive for the instrument you want from the **`VTS/`** folder and extract it.
+1. **Download & Unzip:** Grab the `.zip` archive for the instrument you want from the **`VST/`** folder and extract it.
 2. **Copy the VST3 Plugin:** Move the `.vst3` file into your macOS VST3 plug-ins folder:
    ```text
    /Library/Audio/Plug-Ins/VST3/
